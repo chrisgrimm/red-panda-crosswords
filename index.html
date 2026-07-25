@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf3ea">
+<title>Sara's Red Panda Crosswords</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2255%22 r=%2238%22 fill=%22%23c96a3f%22/><circle cx=%2222%22 cy=%2226%22 r=%2214%22 fill=%22%23c96a3f%22/><circle cx=%2278%22 cy=%2226%22 r=%2214%22 fill=%22%23c96a3f%22/><circle cx=%2222%22 cy=%2226%22 r=%227%22 fill=%22%23f7ead9%22/><circle cx=%2278%22 cy=%2226%22 r=%227%22 fill=%22%23f7ead9%22/><ellipse cx=%2250%22 cy=%2268%22 rx=%2218%22 ry=%2214%22 fill=%22%23f7ead9%22/><circle cx=%2238%22 cy=%2248%22 r=%225%22 fill=%22%232b2220%22/><circle cx=%2262%22 cy=%2248%22 r=%225%22 fill=%22%232b2220%22/><ellipse cx=%2250%22 cy=%2262%22 rx=%226%22 ry=%225%22 fill=%22%232b2220%22/></svg>">
+<style>
+  :root {
+    --page: #faf3ea;
+    --card: #ffffff;
+    --ink: #2b2220;
+    --ink-soft: #6b5d54;
+    --ink-faint: #a4948a;
+    --panda: #c96a3f;
+    --panda-deep: #a34d28;
+    --panda-soft: #f3d9c4;
+    --bamboo: #6a8f3f;
+    --bamboo-soft: #e5eed6;
+    --cell-border: #d8c8b8;
+    --sel: #ffd9a8;
+    --sel-word: #fff0d6;
+    --wrong: #d04b3b;
+    --radius: 16px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--page); color: var(--ink); }
+  body { min-height: 100dvh; display: flex; flex-direction: column; }
+  button { font: inherit; color: inherit; touch-action: manipulation; }
+
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: max(10px, env(safe-area-inset-top)) 16px 10px;
+    max-width: 640px; margin: 0 auto; width: 100%;
+  }
+  header .mascot { width: 46px; height: 46px; flex: none; }
+  header h1 { font-size: 18px; margin: 0; line-height: 1.2; }
+  header .sub { font-size: 12px; color: var(--ink-soft); }
+  header .home-btn {
+    margin-left: auto; border: 2px solid var(--cell-border); background: var(--card);
+    border-radius: 12px; padding: 7px 12px; cursor: pointer; font-size: 13px; font-weight: 600;
+    color: var(--ink-soft);
+  }
+
+  main { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 0 12px calc(16px + env(safe-area-inset-bottom)); }
+
+  /* ---------------- home ---------------- */
+  .hero-note {
+    background: var(--card); border-radius: var(--radius); padding: 14px 16px;
+    font-size: 14px; color: var(--ink-soft); border: 2px solid var(--panda-soft);
+    display: flex; gap: 12px; align-items: center;
+  }
+  .hero-note .mascot { width: 54px; height: 54px; flex: none; }
+  .daily-tag { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--panda-deep);
+    background: var(--panda-soft); border-radius: 999px; padding: 3px 10px; }
+  .plist { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .pcard {
+    display: flex; align-items: center; gap: 14px; text-align: left; width: 100%;
+    background: var(--card); border: 2px solid var(--cell-border); border-radius: var(--radius);
+    padding: 14px 16px; cursor: pointer;
+  }
+  .pcard:active { transform: scale(0.99); }
+  .pcard.daily { border-color: var(--panda); box-shadow: 0 2px 0 var(--panda-soft); }
+  .pcard .num {
+    width: 44px; height: 44px; border-radius: 12px; background: var(--bamboo-soft);
+    display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--bamboo);
+    flex: none; font-size: 15px;
+  }
+  .pcard.done .num { background: var(--bamboo); color: #fff; }
+  .pcard .t { font-weight: 700; font-size: 15px; }
+  .pcard .d { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
+  .pcard .right { margin-left: auto; text-align: right; font-size: 12px; color: var(--ink-faint); }
+  .pcard .right .best { color: var(--bamboo); font-weight: 700; }
+
+  /* ---------------- play ---------------- */
+  .playbar {
+    display: flex; align-items: center; gap: 10px; padding: 6px 2px 10px;
+    font-size: 14px;
+  }
+  .playbar .title { font-weight: 800; }
+  .playbar .timer { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .playbar .spacer { flex: 1; }
+  .pill-btn {
+    border: 2px solid var(--cell-border); background: var(--card); border-radius: 999px;
+    padding: 6px 12px; font-size: 13px; font-weight: 600; color: var(--ink-soft); cursor: pointer;
+  }
+  .menu { position: relative; }
+  .menu-pop {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 30;
+    background: var(--card); border: 2px solid var(--cell-border); border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(43,34,32,0.15); padding: 6px; min-width: 170px; display: none;
+  }
+  .menu-pop.open { display: block; }
+  .menu-pop button {
+    display: block; width: 100%; text-align: left; background: none; border: 0;
+    padding: 9px 12px; border-radius: 9px; font-size: 14px; cursor: pointer;
+  }
+  .menu-pop button:hover { background: var(--sel-word); }
+  .menu-pop hr { border: 0; border-top: 1.5px solid var(--panda-soft); margin: 5px 8px; }
+
+  #gridWrap { display: flex; justify-content: center; }
+  #gridWrap.pan {
+    overflow: auto; -webkit-overflow-scrolling: touch;
+    justify-content: flex-start; max-height: 62dvh;
+    border-radius: 12px; border: 2px solid var(--cell-border);
+    touch-action: pan-x pan-y;
+  }
+  #grid {
+    display: grid; gap: 3px; background: var(--cell-border);
+    border: 3px solid var(--cell-border); border-radius: 10px; overflow: hidden;
+    user-select: none; width: 100%; max-width: min(92vw, 460px);
+    touch-action: manipulation;
+  }
+  #gridWrap.pan #grid { width: max-content; max-width: none; border-radius: 8px; }
+
+  /* bamboo progress */
+  .bamboo {
+    position: relative; height: 18px; margin: 10px 2px 2px;
+  }
+  .bamboo .stalk {
+    position: absolute; left: 0; right: 0; top: 7px; height: 5px;
+    border-radius: 3px;
+    background: repeating-linear-gradient(90deg,
+      var(--bamboo-soft) 0 26px, #d3e0bd 26px 29px);
+  }
+  .bamboo .sap {
+    position: absolute; left: 0; top: 7px; height: 5px; border-radius: 3px;
+    background: var(--bamboo); transition: width 0.25s ease; max-width: 100%;
+  }
+  .bamboo .walker {
+    position: absolute; top: -4px; width: 26px; height: 26px;
+    transform: translateX(-50%); transition: left 0.25s ease;
+  }
+  .cell {
+    position: relative; background: var(--card); aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; text-transform: uppercase; cursor: pointer;
+  }
+  .cell.block { background: var(--panda-deep); cursor: default; }
+  .cell.block::after {
+    content: ''; position: absolute; inset: 22%;
+    background: radial-gradient(circle at 50% 42%, rgba(255,255,255,0.16), transparent 62%);
+    border-radius: 50%;
+  }
+  .cell .n {
+    position: absolute; top: 2px; left: 4px; font-size: 0.34em; font-weight: 700;
+    color: var(--ink-faint);
+  }
+  .cell.inword { background: var(--sel-word); }
+  .cell.sel { background: var(--sel); }
+  .cell.wrong { color: var(--wrong); }
+  .cell.wrong::before {
+    content: ''; position: absolute; left: 12%; right: 12%; top: 48%;
+    border-top: 2.5px solid var(--wrong); transform: rotate(-32deg);
+  }
+  .cell.revealed { color: var(--panda-deep); }
+
+  .cluebar {
+    display: flex; align-items: stretch; gap: 6px; margin: 12px 0 8px;
+  }
+  .cluebar .arrow {
+    border: 0; background: var(--panda-soft); color: var(--panda-deep);
+    border-radius: 12px; width: 44px; font-size: 20px; font-weight: 800; cursor: pointer; flex: none;
+  }
+  .cluebar .clue {
+    flex: 1; background: var(--card); border: 2px solid var(--panda-soft); border-radius: 12px;
+    padding: 9px 12px; font-size: 14.5px; display: flex; align-items: center; gap: 8px; cursor: pointer;
+    min-height: 48px;
+  }
+  .cluebar .clue .cnum { font-weight: 800; color: var(--panda-deep); white-space: nowrap; }
+
+  #kb { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+  #kb .krow { display: flex; gap: 5px; justify-content: center; }
+  #kb button {
+    flex: 1; max-width: 42px; height: 52px; border: 0; border-radius: 9px;
+    background: var(--card); box-shadow: 0 2px 0 var(--cell-border);
+    font-size: 17px; font-weight: 700; cursor: pointer; text-transform: uppercase;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #kb button:active { background: var(--sel); transform: translateY(1px); box-shadow: none; }
+  #kb button.wide { max-width: 66px; font-size: 14px; background: var(--panda-soft); color: var(--panda-deep); }
+
+  /* desktop clue lists */
+  #clueLists { display: none; }
+  @media (min-width: 900px) {
+    main { max-width: 980px; }
+    .play-cols { display: flex; gap: 28px; align-items: flex-start; }
+    .play-left { flex: 1; max-width: 500px; }
+    #clueLists { display: flex; flex: 1; gap: 24px; }
+    #clueLists .col { flex: 1; }
+    #clueLists h3 { font-size: 13px; letter-spacing: 0.08em; color: var(--panda-deep); margin: 4px 0 8px; }
+    #clueLists ol { list-style: none; margin: 0; padding: 0; }
+    #clueLists li {
+      font-size: 14px; padding: 7px 10px; border-radius: 9px; cursor: pointer;
+      display: flex; gap: 8px; color: var(--ink-soft);
+    }
+    #clueLists li b { color: var(--ink); min-width: 20px; }
+    #clueLists li.cur { background: var(--sel-word); }
+    #clueLists li.done { opacity: 0.45; text-decoration: line-through; }
+    #kb { display: none; }
+    .cluebar { display: none; }
+  }
+
+  /* ---------------- celebration ---------------- */
+  #party {
+    position: fixed; inset: 0; z-index: 100; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(43, 34, 32, 0.45);
+  }
+  #party.open { display: flex; }
+  #party .box {
+    background: var(--page); border-radius: 24px; padding: 28px 30px 24px;
+    text-align: center; max-width: 320px; margin: 20px; position: relative;
+    border: 3px solid var(--panda);
+    animation: pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes pop-in { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #party .mascot { width: 110px; height: 110px; }
+  #party h2 { margin: 8px 0 4px; font-size: 22px; }
+  #party .time { color: var(--panda-deep); font-weight: 800; font-size: 17px; }
+  #party p { color: var(--ink-soft); font-size: 14px; margin: 8px 0 16px; }
+  #party button {
+    border: 0; background: var(--panda); color: #fff; font-weight: 700;
+    border-radius: 999px; padding: 11px 26px; font-size: 15px; cursor: pointer;
+  }
+  #confetti { position: fixed; inset: 0; z-index: 101; pointer-events: none; }
+
+  .footer-note { text-align: center; color: var(--ink-faint); font-size: 12px; padding: 18px 0 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <svg class="mascot" viewBox="0 0 100 100" aria-hidden="true"><use href="#panda-face"/></svg>
+  <div>
+    <h1>Sara's Red Panda Crosswords</h1>
+    <div class="sub">for the Pooker 🐾 · little puzzles, big fluff</div>
+  </div>
+  <button class="home-btn" id="homeBtn" hidden>☰ puzzles</button>
+</header>
+
+<main id="main"></main>
+
+<div id="party">
+  <div class="box">
+    <svg class="mascot" viewBox="0 0 100 100" aria-hidden="true"><use href="#panda-cheer"/></svg>
+    <h2 id="partyTitle">Wah-hoo!</h2>
+    <div class="time" id="partyTime"></div>
+    <p id="partyMsg">Solved it! The red panda approves.</p>
+    <button id="partyClose">Keep going</button>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+
+<!-- Red panda SVG defs: face and cheering pose, hand-drawn shapes. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="panda-face">
+      <circle cx="24" cy="24" r="15" fill="#c96a3f"/>
+      <circle cx="76" cy="24" r="15" fill="#c96a3f"/>
+      <circle cx="24" cy="24" r="7.5" fill="#f7ead9"/>
+      <circle cx="76" cy="24" r="7.5" fill="#f7ead9"/>
+      <circle cx="50" cy="55" r="38" fill="#c96a3f"/>
+      <path d="M14 42 Q6 52 12 62 Q20 70 30 64 Z" fill="#f7ead9"/>
+      <path d="M86 42 Q94 52 88 62 Q80 70 70 64 Z" fill="#f7ead9"/>
+      <ellipse cx="36" cy="47" rx="9" ry="11" fill="#8a4a28"/>
+      <ellipse cx="64" cy="47" rx="9" ry="11" fill="#8a4a28"/>
+      <circle cx="37" cy="46" r="4.6" fill="#2b2220"/>
+      <circle cx="63" cy="46" r="4.6" fill="#2b2220"/>
+      <circle cx="38.5" cy="44.5" r="1.6" fill="#fff"/>
+      <circle cx="64.5" cy="44.5" r="1.6" fill="#fff"/>
+      <ellipse cx="50" cy="68" rx="19" ry="15" fill="#f7ead9"/>
+      <ellipse cx="50" cy="62" rx="6.5" ry="5" fill="#2b2220"/>
+      <path d="M50 66 Q50 73 43 74 M50 66 Q50 73 57 74" stroke="#2b2220" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M26 62 L10 58 M26 66 L11 66 M26 70 L12 74" stroke="#b98d6e" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M74 62 L90 58 M74 66 L89 66 M74 70 L88 74" stroke="#b98d6e" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+    <g id="panda-cheer">
+      <ellipse cx="50" cy="97" rx="26" ry="5" fill="rgba(43,34,32,0.12)"/>
+      <path d="M76 68 Q97 62 94 42 Q92 30 82 32 Q74 34 78 44 Q80 52 70 58 Z" fill="#c96a3f"/>
+      <path d="M84 33.5 Q92 32 93 40 M79 45 Q86 44 88 50" stroke="#7c3d1e" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <ellipse cx="50" cy="74" rx="24" ry="21" fill="#c96a3f"/>
+      <ellipse cx="50" cy="80" rx="14" ry="12" fill="#f7ead9"/>
+      <circle cx="26" cy="52" r="9" fill="#8a4a28"/>
+      <circle cx="74" cy="52" r="9" fill="#8a4a28"/>
+      <use href="#panda-face" transform="translate(23,2) scale(0.54)"/>
+    </g>
+  </defs>
+</svg>
+
+<script src="puzzles.js"></script>
+<script>
+'use strict';
+
+/* ============================ helpers & state ============================ */
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const main = $('#main');
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('rp_' + k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem('rp_' + k, JSON.stringify(v)); },
+};
+const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/* Compute numbering + slots for a puzzle. */
+function analyze(p) {
+  const n = p.size;
+  const block = (r, c) => r < 0 || c < 0 || r >= n || c >= n || p.rows[r][c] === '#';
+  let num = 0;
+  const cellNum = {}, slots = { across: [], down: [] };
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    if (block(r, c)) continue;
+    const startA = block(r, c - 1) && !block(r, c + 1);
+    const startD = block(r - 1, c) && !block(r + 1, c);
+    if (startA || startD) cellNum[r + ',' + c] = ++num;
+    if (startA) {
+      const cells = [];
+      for (let cc = c; !block(r, cc); cc++) cells.push([r, cc]);
+      slots.across.push({ num, cells, answer: cells.map(([rr, cc]) => p.rows[rr][cc]).join('') });
+    }
+    if (startD) {
+      const cells = [];
+      for (let rr = r; !block(rr, c); rr++) cells.push([rr, c]);
+      slots.down.push({ num, cells, answer: cells.map(([rr, cc]) => p.rows[rr][cc]).join('') });
+    }
+  }
+  return { cellNum, slots };
+}
+
+/* Daily rotation: day number since epoch picks today's puzzle. */
+const dayIdx = Math.floor(Date.now() / 86400000) % PUZZLES.length;
+
+/* ============================ home view ============================ */
+
+function renderHome() {
+  clearInterval(timerInt);
+  $('#homeBtn').hidden = true;
+  document.title = "Sara's Red Panda Crosswords";
+  const cards = PUZZLES.map((p, i) => {
+    const prog = store.get('prog_' + p.id, null);
+    const done = prog && prog.solved;
+    const daily = i === dayIdx;
+    return `
+      <button class="pcard ${done ? 'done' : ''} ${daily ? 'daily' : ''}" data-id="${p.id}">
+        <span class="num">${done ? '✓' : p.size + '×' + p.size}</span>
+        <span>
+          <span class="t">${p.title}</span>
+          <div class="d">${p.blurb || ''}</div>
+        </span>
+        <span class="right">
+          ${daily ? '<div class="daily-tag">TODAY</div>' : ''}
+          ${done ? `<div class="best">${fmtTime(prog.best)}</div>` : (prog && prog.seconds ? '<div>in progress</div>' : '')}
+        </span>
+      </button>`;
+  }).join('');
+  main.innerHTML = `
+    <div class="hero-note">
+      <svg class="mascot" viewBox="0 0 100 100" aria-hidden="true"><use href="#panda-face"/></svg>
+      <div>Hi Sara! 🎋 One little crossword a day keeps the red panda fed.
+      Today's puzzle is marked — but the whole bamboo stash is yours.</div>
+    </div>
+    <div class="plist">${cards}</div>
+    <div class="footer-note">made with ❤️ (and a raymarched tomato's cousin)</div>`;
+  main.querySelectorAll('.pcard').forEach(el =>
+    el.addEventListener('click', () => location.hash = '#p/' + el.dataset.id));
+}
+
+/* ============================ play view ============================ */
+
+let cur = null;   // {p, meta, letters, dir, sel, seconds, solved, checked}
+let timerInt = null;
+
+function renderPlay(p) {
+  $('#homeBtn').hidden = false;
+  document.title = p.title + " — Sara's Crosswords";
+  const meta = analyze(p);
+  const saved = store.get('prog_' + p.id, {});
+  cur = {
+    p, meta,
+    letters: saved.letters || p.rows.map(row => row.split('').map(ch => ch === '#' ? '#' : '')),
+    dir: 'across',
+    sel: null,
+    seconds: saved.seconds || 0,
+    solved: !!saved.solved,
+    best: saved.best || null,
+    wrong: new Set(),
+    revealed: new Set(saved.revealed || []),
+  };
+  const n = p.size;
+
+  main.innerHTML = `
+    <div class="playbar">
+      <span class="title">${p.title}</span>
+      <span class="timer" id="timer">${fmtTime(cur.seconds)}</span>
+      <span class="spacer"></span>
+      <div class="menu">
+        <button class="pill-btn" id="menuBtn">✓ check ▾</button>
+        <div class="menu-pop" id="menuPop">
+          <button data-act="checkWord">Check word</button>
+          <button data-act="checkPuzzle">Check puzzle</button>
+          <hr>
+          <button data-act="revealLetter">Reveal letter</button>
+          <button data-act="revealWord">Reveal word</button>
+          <button data-act="revealPuzzle">Reveal puzzle</button>
+          <hr>
+          <button data-act="clearAll">Clear puzzle</button>
+        </div>
+      </div>
+    </div>
+    <div class="play-cols">
+      <div class="play-left">
+        <div class="bamboo" aria-hidden="true">
+          <div class="stalk"></div>
+          <div class="sap" id="sap" style="width:0"></div>
+          <svg class="walker" id="walker" viewBox="0 0 100 100" style="left:0"><use href="#panda-face"/></svg>
+        </div>
+        <div id="gridWrap" class="${n > 13 ? 'pan' : ''}"><div id="grid" style="grid-template-columns:repeat(${n},${n > 13 ? '38px' : '1fr'})"></div></div>
+        <div class="cluebar">
+          <button class="arrow" id="prevClue" aria-label="Previous clue">‹</button>
+          <div class="clue" id="clueBox"><span class="cnum"></span><span class="ctext"></span></div>
+          <button class="arrow" id="nextClue" aria-label="Next clue">›</button>
+        </div>
+        <div id="kb"></div>
+      </div>
+      <div id="clueLists">
+        <div class="col"><h3>ACROSS</h3><ol id="listA"></ol></div>
+        <div class="col"><h3>DOWN</h3><ol id="listD"></ol></div>
+      </div>
+    </div>`;
+
+  buildGrid();
+  buildKeyboard();
+  buildClueLists();
+  selectSlot(meta.slots.across[0], 'across');
+  startTimer();
+
+  $('#menuBtn').addEventListener('click', e => { e.stopPropagation(); $('#menuPop').classList.toggle('open'); });
+  document.addEventListener('click', () => $('#menuPop')?.classList.remove('open'));
+  $('#menuPop').addEventListener('click', e => {
+    const act = e.target.dataset.act;
+    if (act) actions[act]();
+  });
+  $('#prevClue').addEventListener('click', () => stepClue(-1));
+  $('#nextClue').addEventListener('click', () => stepClue(1));
+  $('#clueBox').addEventListener('click', toggleDir);
+}
+
+function buildGrid() {
+  const { p, meta, letters } = cur;
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  for (let r = 0; r < p.size; r++) for (let c = 0; c < p.size; c++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (p.rows[r][c] === '#' ? ' block' : '');
+    cell.dataset.rc = r + ',' + c;
+    if (p.rows[r][c] === '#' && (r * 7 + c * 13) % 6 === 0) {
+      cell.innerHTML = '<svg viewBox="0 0 20 20" style="position:absolute;inset:22%;opacity:0.22" aria-hidden="true"><path d="M10 18 Q9 10 10 3 M10 8 Q6 6 4 2 M10 8 Q14 6 16 2 M10 13 Q7 12 5 9 M10 13 Q13 12 15 9" stroke="#f3d9c4" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+    }
+    if (meta.cellNum[r + ',' + c]) cell.innerHTML = `<span class="n">${meta.cellNum[r + ',' + c]}</span>`;
+    if (p.rows[r][c] !== '#') {
+      const span = document.createElement('span');
+      span.className = 'ltr';
+      span.textContent = letters[r][c];
+      cell.appendChild(span);
+      cell.addEventListener('click', () => tapCell(r, c));
+    }
+    frag.appendChild(cell);
+  }
+  grid.appendChild(frag);
+  sizeGrid();
+}
+
+function sizeGrid() {
+  const grid = $('#grid');
+  if (!grid || !cur) return;
+  grid.style.fontSize = cur.p.size > 13
+    ? '20px'
+    : (grid.clientWidth / cur.p.size * 0.52) + 'px';
+}
+addEventListener('resize', sizeGrid);
+
+const KB_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', '⌫ZXCVBNM✓'];
+function buildKeyboard() {
+  const kb = $('#kb');
+  kb.innerHTML = KB_ROWS.map(row =>
+    `<div class="krow">${[...row].map(k => {
+      if (k === '⌫') return '<button class="wide" data-k="BS">⌫</button>';
+      if (k === '✓') return '<button class="wide" data-k="NEXT">next</button>';
+      return `<button data-k="${k}">${k}</button>`;
+    }).join('')}</div>`).join('');
+  kb.addEventListener('pointerdown', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    e.preventDefault();
+    if (b.dataset.k === 'BS') backspace();
+    else if (b.dataset.k === 'NEXT') stepClue(1);
+    else typeLetter(b.dataset.k);
+  });
+}
+
+function buildClueLists() {
+  const { meta, p } = cur;
+  for (const [dir, listId] of [['across', '#listA'], ['down', '#listD']]) {
+    const ol = $(listId);
+    ol.innerHTML = '';
+    meta.slots[dir].forEach(slot => {
+      const li = document.createElement('li');
+      li.innerHTML = `<b>${slot.num}</b><span></span>`;
+      li.querySelector('span').textContent = p.clues[dir][slot.num] || '?';
+      li.addEventListener('click', () => selectSlot(slot, dir));
+      li.dataset.key = dir + slot.num;
+      ol.appendChild(li);
+    });
+  }
+}
+
+/* ---------------- selection & movement ---------------- */
+
+function slotAt(r, c, dir) {
+  return cur.meta.slots[dir].find(s => s.cells.some(([rr, cc]) => rr === r && cc === c));
+}
+
+function selectSlot(slot, dir, cell) {
+  if (!slot) return;
+  cur.dir = dir;
+  cur.slot = slot;
+  cur.sel = cell || slot.cells.find(([r, c]) => !cur.letters[r][c]) || slot.cells[0];
+  paint();
+}
+
+function tapCell(r, c) {
+  if (cur.sel && cur.sel[0] === r && cur.sel[1] === c) {
+    toggleDir();
+    return;
+  }
+  const slot = slotAt(r, c, cur.dir) || slotAt(r, c, cur.dir === 'across' ? 'down' : 'across');
+  if (!slot) return;
+  cur.dir = cur.meta.slots.across.includes(slot) ? 'across' : 'down';
+  cur.slot = slot;
+  cur.sel = [r, c];
+  paint();
+}
+
+function toggleDir() {
+  const [r, c] = cur.sel || [0, 0];
+  const other = cur.dir === 'across' ? 'down' : 'across';
+  const slot = slotAt(r, c, other);
+  if (slot) { cur.dir = other; cur.slot = slot; paint(); }
+}
+
+function allClues() {
+  return [...cur.meta.slots.across.map(s => [s, 'across']), ...cur.meta.slots.down.map(s => [s, 'down'])];
+}
+
+function stepClue(delta) {
+  const list = allClues();
+  const i = list.findIndex(([s, d]) => s === cur.slot && d === cur.dir);
+  const [s, d] = list[(i + delta + list.length) % list.length];
+  selectSlot(s, d);
+}
+
+function paint() {
+  const { p, meta, letters, slot, sel } = cur;
+  document.querySelectorAll('.cell').forEach(el => {
+    el.classList.remove('sel', 'inword');
+    const [r, c] = el.dataset.rc.split(',').map(Number);
+    if (p.rows[r][c] === '#') return;
+    el.querySelector('.ltr').textContent = letters[r][c];
+    el.classList.toggle('wrong', cur.wrong.has(r + ',' + c));
+    el.classList.toggle('revealed', cur.revealed.has(r + ',' + c));
+    if (slot && slot.cells.some(([rr, cc]) => rr === r && cc === c)) el.classList.add('inword');
+    if (sel && sel[0] === r && sel[1] === c) el.classList.add('sel');
+  });
+  const clueText = p.clues[cur.dir][slot.num] || '?';
+  $('#clueBox .cnum').textContent = slot.num + (cur.dir === 'across' ? 'A' : 'D');
+  $('#clueBox .ctext').textContent = clueText;
+  // Bamboo progress + keep the selection visible on pannable grids.
+  const open = openCells();
+  const done = open.filter(([r, c]) => letters[r][c]).length;
+  const pct = Math.round(100 * done / open.length);
+  $('#sap').style.width = pct + '%';
+  $('#walker').style.left = pct + '%';
+  if (p.size > 13) {
+    const selEl = document.querySelector('.cell.sel');
+    if (selEl) selEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  document.querySelectorAll('#clueLists li').forEach(li => {
+    li.classList.toggle('cur', li.dataset.key === cur.dir + slot.num);
+    const [d, num] = [li.dataset.key.replace(/\d+$/, ''), +li.dataset.key.match(/\d+$/)[0]];
+    const s = cur.meta.slots[d].find(x => x.num === num);
+    li.classList.toggle('done', s.cells.every(([r, c]) => letters[r][c]));
+  });
+}
+
+/* ---------------- typing ---------------- */
+
+function typeLetter(ch) {
+  if (!cur.sel || cur.solved) return;
+  const [r, c] = cur.sel;
+  cur.letters[r][c] = ch;
+  cur.wrong.delete(r + ',' + c);
+  const cells = cur.slot.cells;
+  const i = cells.findIndex(([rr, cc]) => rr === r && cc === c);
+  const nextEmpty = cells.slice(i + 1).find(([rr, cc]) => !cur.letters[rr][cc]);
+  const next = nextEmpty || cells[Math.min(i + 1, cells.length - 1)];
+  cur.sel = next;
+  save();
+  paint();
+  checkSolved();
+}
+
+function backspace() {
+  if (!cur.sel || cur.solved) return;
+  const [r, c] = cur.sel;
+  if (cur.letters[r][c]) {
+    cur.letters[r][c] = '';
+  } else {
+    const cells = cur.slot.cells;
+    const i = cells.findIndex(([rr, cc]) => rr === r && cc === c);
+    if (i > 0) {
+      cur.sel = cells[i - 1];
+      cur.letters[cells[i - 1][0]][cells[i - 1][1]] = '';
+    }
+  }
+  save();
+  paint();
+}
+
+document.addEventListener('keydown', e => {
+  if (!cur || !location.hash.startsWith('#p/')) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/^[a-zA-Z]$/.test(e.key)) { typeLetter(e.key.toUpperCase()); e.preventDefault(); }
+  else if (e.key === 'Backspace') { backspace(); e.preventDefault(); }
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { moveSel(0, e.key === 'ArrowRight' ? 1 : -1); e.preventDefault(); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { moveSel(e.key === 'ArrowDown' ? 1 : -1, 0); e.preventDefault(); }
+  else if (e.key === 'Tab' || e.key === 'Enter') { stepClue(e.shiftKey ? -1 : 1); e.preventDefault(); }
+  else if (e.key === ' ') { toggleDir(); e.preventDefault(); }
+});
+
+function moveSel(dr, dc) {
+  if (!cur.sel) return;
+  let [r, c] = cur.sel;
+  const n = cur.p.size;
+  do { r += dr; c += dc; } while (r >= 0 && c >= 0 && r < n && c < n && cur.p.rows[r][c] === '#');
+  if (r < 0 || c < 0 || r >= n || c >= n) return;
+  const wantDir = dr !== 0 ? 'down' : 'across';
+  const slot = slotAt(r, c, wantDir) || slotAt(r, c, wantDir === 'across' ? 'down' : 'across');
+  cur.dir = slot === slotAt(r, c, wantDir) ? wantDir : cur.dir;
+  cur.slot = slot;
+  cur.sel = [r, c];
+  paint();
+}
+
+/* ---------------- check / reveal / persist ---------------- */
+
+const actions = {
+  checkWord() { markWrong(cur.slot.cells); },
+  checkPuzzle() { markWrong(openCells()); },
+  revealLetter() { reveal(cur.sel ? [cur.sel] : []); },
+  revealWord() { reveal(cur.slot.cells); },
+  revealPuzzle() { reveal(openCells()); },
+  clearAll() {
+    cur.letters = cur.p.rows.map(row => row.split('').map(ch => ch === '#' ? '#' : ''));
+    cur.wrong.clear(); cur.revealed.clear();
+    cur.solved = false; cur.seconds = 0;
+    save(); paint(); startTimer();
+    $('#timer').textContent = fmtTime(0);
+  },
+};
+
+function openCells() {
+  const out = [];
+  for (let r = 0; r < cur.p.size; r++) for (let c = 0; c < cur.p.size; c++) {
+    if (cur.p.rows[r][c] !== '#') out.push([r, c]);
+  }
+  return out;
+}
+
+function markWrong(cells) {
+  cells.forEach(([r, c]) => {
+    if (cur.letters[r][c] && cur.letters[r][c] !== cur.p.rows[r][c]) cur.wrong.add(r + ',' + c);
+  });
+  paint();
+}
+
+function reveal(cells) {
+  cells.forEach(([r, c]) => {
+    cur.letters[r][c] = cur.p.rows[r][c];
+    cur.revealed.add(r + ',' + c);
+    cur.wrong.delete(r + ',' + c);
+  });
+  save(); paint(); checkSolved();
+}
+
+function save() {
+  store.set('prog_' + cur.p.id, {
+    letters: cur.letters, seconds: cur.seconds, solved: cur.solved,
+    best: cur.best, revealed: [...cur.revealed],
+  });
+}
+
+function startTimer() {
+  clearInterval(timerInt);
+  timerInt = setInterval(() => {
+    if (document.hidden || cur.solved) return;
+    cur.seconds++;
+    const t = $('#timer');
+    if (t) t.textContent = fmtTime(cur.seconds);
+    if (cur.seconds % 5 === 0) save();
+  }, 1000);
+}
+
+function checkSolved() {
+  if (cur.solved) return;
+  const ok = openCells().every(([r, c]) => cur.letters[r][c] === cur.p.rows[r][c]);
+  if (!ok) return;
+  cur.solved = true;
+  cur.best = cur.best ? Math.min(cur.best, cur.seconds) : cur.seconds;
+  save();
+  if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+  $('#partyTime').textContent = fmtTime(cur.seconds);
+  $('#partyMsg').textContent = cur.revealed.size
+    ? 'Solved (with a little help — the panda won\'t tell).'
+    : 'Solved it clean! The red panda approves.';
+  $('#party').classList.add('open');
+  confettiBurst();
+}
+
+$('#partyClose').addEventListener('click', () => {
+  $('#party').classList.remove('open');
+  location.hash = '';
+});
+
+/* ---------------- confetti: bamboo leaves + warm dots ---------------- */
+
+function confettiBurst() {
+  const cv = $('#confetti');
+  const ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const parts = [];
+  const COLORS = ['#6a8f3f', '#8fb45e', '#c96a3f', '#e89a5f', '#f3d9c4'];
+  for (let i = 0; i < 110; i++) {
+    parts.push({
+      x: innerWidth / 2 + (Math.random() - 0.5) * 160,
+      y: innerHeight / 2 - 40,
+      vx: (Math.random() - 0.5) * 640,
+      vy: -Math.random() * 620 - 140,
+      rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 10,
+      leaf: Math.random() < 0.5,
+      col: COLORS[Math.floor(Math.random() * COLORS.length)],
+      s: 5 + Math.random() * 7,
+    });
+  }
+  let t0 = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.04, (now - t0) / 1000); t0 = now;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    let alive = false;
+    parts.forEach(p => {
+      p.vy += 900 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      p.vx *= 0.995;
+      if (p.y < cv.height + 30) alive = true;
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.col;
+      if (p.leaf) { ctx.beginPath(); ctx.ellipse(0, 0, p.s * 1.6, p.s * 0.55, 0, 0, 7); ctx.fill(); }
+      else { ctx.beginPath(); ctx.arc(0, 0, p.s * 0.6, 0, 7); ctx.fill(); }
+      ctx.restore();
+    });
+    if (alive) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ============================ routing ============================ */
+
+function route() {
+  const m = location.hash.match(/^#p\/(.+)$/);
+  if (m) {
+    const p = PUZZLES.find(x => x.id === m[1]);
+    if (p) { renderPlay(p); return; }
+  }
+  renderHome();
+}
+$('#homeBtn').addEventListener('click', () => location.hash = '');
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
