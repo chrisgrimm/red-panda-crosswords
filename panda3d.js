@@ -1,6 +1,12 @@
-/* Raymarched 3D red panda head for the home screen. Drag to look around,
-   tap to boop (spring squish), double-tap to blep. Self-contained WebGL,
-   no libraries; hides itself if WebGL is unavailable. */
+/* Raymarched 3D red panda, used two ways: the home-screen hero (draggable)
+   and the in-play companion that watches the cursor and reacts to the game.
+   mountPanda3D(canvas, opts) returns a controller:
+     setLook(x, y)   -- look toward a point, each in [-1, 1]
+     pulse(mood)     -- 'happy' | 'sad' burst that decays on its own
+     setSleep(on)    -- doze off / wake up
+     boop()          -- nose squish
+     celebrate()     -- big happy + boop + blep for a few seconds
+   Self-contained WebGL, no libraries; hides itself if WebGL is missing. */
 'use strict';
 
 (function () {
@@ -17,6 +23,9 @@ const FRAG = `
   uniform float uPitch;
   uniform float uBoop;
   uniform float uBlep;
+  uniform float uHappy;
+  uniform float uSad;
+  uniform float uSleep;
 
   mat2 rot2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
   float smin(float a, float b, float k){
@@ -33,18 +42,23 @@ const FRAG = `
     float boop = uBoop;
 
     float head = sdEll(p, vec3(1.0, 0.92, 0.95));
-    // Cheek fluff bulges.
     head = smin(head, sdEll(q - vec3(0.62, -0.25, 0.28), vec3(0.42, 0.34, 0.34)), 0.18);
 
     vec3 mp = p - vec3(0.0, -0.28, 0.80);
-    mp.z /= (1.0 - 0.35*boop);          // boop squishes the muzzle in
+    mp.z /= (1.0 - 0.35*boop);
     float muzzle = sdEll(mp, vec3(0.40, 0.32, 0.38));
 
     float earWig = 0.10 * boop * sin(uTime*22.0);
-    vec3 ep = q - vec3(0.60 + earWig*0.3, 0.78 + earWig, -0.05);
+    float droop = 0.22*uSad;
+    float perk = 0.08*uHappy;
+    vec3 ep = q - vec3(0.60 + droop*0.5 + earWig*0.3,
+                       0.78 - droop + perk + earWig, -0.05);
     float ear = sdEll(ep, vec3(0.30, 0.34, 0.16));
 
-    float eye = sdEll(q - vec3(0.34, 0.10, 0.84), vec3(0.10, 0.11, 0.07));
+    // Eyes squint shut for sleep and joyful moments.
+    float lid = max(uSleep, 0.7*uHappy);
+    float eye = sdEll(q - vec3(0.34, 0.10, 0.84),
+                      vec3(0.10, max(0.015, 0.11*(1.0 - lid)), 0.07));
 
     vec3 np = p - vec3(0.0, -0.16, 1.13);
     np.z /= (1.0 - 0.4*boop);
@@ -57,9 +71,10 @@ const FRAG = `
     else d = smin(d, ear, 0.04);
     if (eye < d) { d = eye; id = 3.0; }
     if (nose < d) { d = nose; id = 4.0; }
-    if (uBlep > 0.01) {
-      vec3 tp = p - vec3(0.0, -0.52 - 0.10*uBlep, 0.98);
-      float tongue = sdEll(tp, vec3(0.11, 0.16*uBlep + 0.01, 0.10));
+    float blep = max(uBlep, 0.8*uHappy);
+    if (blep > 0.02) {
+      vec3 tp = p - vec3(0.0, -0.52 - 0.10*blep, 0.98);
+      float tongue = sdEll(tp, vec3(0.11, 0.16*blep + 0.01, 0.10));
       if (tongue < d) { d = tongue; id = 6.0; }
     }
     return vec2(d, id);
@@ -73,27 +88,33 @@ const FRAG = `
       map(p+e.yyx).x - map(p-e.yyx).x));
   }
 
-  // Fur color masks in object space (patches painted on the head).
   vec3 headColor(vec3 p){
     vec3 q = vec3(abs(p.x), p.y, p.z);
     vec3 russet = vec3(0.72, 0.33, 0.16);
     vec3 cream = vec3(0.97, 0.92, 0.82);
     vec3 darkPatch = vec3(0.45, 0.22, 0.12);
     vec3 col = russet;
-    // Eye patches (tear-drop dark fur under the eyes).
     float patch = length((q - vec3(0.36, -0.02, 0.80)) / vec3(0.20, 0.26, 0.30));
     col = mix(darkPatch, col, smoothstep(0.9, 1.15, patch));
-    // Brow tufts.
     float brow = length((q - vec3(0.34, 0.38, 0.78)) / vec3(0.16, 0.12, 0.28));
     col = mix(cream, col, smoothstep(0.8, 1.1, brow));
-    // Cheek fluff fades to cream at the sides.
     float cheek = length((q - vec3(0.72, -0.28, 0.42)) / vec3(0.34, 0.30, 0.36));
     col = mix(cream, col, smoothstep(0.75, 1.15, cheek));
+    // Closed-eye happy arcs drawn onto the fur when the lids are down.
+    float lid = max(uSleep, 0.7*uHappy);
+    if (lid > 0.55) {
+      vec2 e = (q.xy - vec2(0.34, 0.10)) / vec2(0.11, 0.075);
+      float arc = abs(length(e) - 1.0);
+      float front = smoothstep(0.55, 0.75, q.z);
+      float below = smoothstep(0.15, -0.35, e.y);
+      col = mix(vec3(0.16, 0.10, 0.07), col,
+                1.0 - (1.0 - smoothstep(0.10, 0.28, arc)) * front * below
+                      * smoothstep(0.55, 0.8, lid));
+    }
     return col;
   }
 
   vec3 earColor(vec3 p){
-    // Cream inner-front, dark-rust back rim.
     float front = smoothstep(-0.15, 0.25, p.z + 0.05);
     return mix(vec3(0.40, 0.19, 0.10), vec3(0.96, 0.90, 0.80), front);
   }
@@ -102,11 +123,14 @@ const FRAG = `
     vec2 uv = (gl_FragCoord.xy*2.0 - uRes) / uRes.y;
     vec3 ro = vec3(0.0, 0.05, 3.2);
     vec3 rd = normalize(vec3(uv, -2.2));
-    float bob = 0.04*sin(uTime*0.9);
-    float yaw = uYaw + 0.06*sin(uTime*0.5);
-    float pitch = uPitch + 0.03*cos(uTime*0.7);
+    float breathe = uSleep * 0.03 * sin(uTime*1.6);
+    float bob = 0.04*sin(uTime*0.9) + breathe;
+    float yaw = uYaw + 0.06*sin(uTime*0.5)*(1.0 - uSleep);
+    float pitch = uPitch + 0.03*cos(uTime*0.7) + 0.22*uSleep - 0.06*uHappy;
+    float roll = 0.18*uSleep;
     ro.yz = rot2(pitch)*ro.yz;  rd.yz = rot2(pitch)*rd.yz;
     ro.xz = rot2(yaw)*ro.xz;    rd.xz = rot2(yaw)*rd.xz;
+    ro.xy = rot2(roll)*ro.xy;   rd.xy = rot2(roll)*rd.xy;
     ro.y -= bob;
 
     float t = 0.0, id = 0.0, m = 1e9;
@@ -123,7 +147,6 @@ const FRAG = `
 
     float pix = 1.5/uRes.y;
     if (!hit) {
-      // Soft warm halo hugging the silhouette.
       float edge = 1.0 - smoothstep(0.2*pix, 3.0*pix, m);
       gl_FragColor = vec4(vec3(0.85, 0.45, 0.25)*edge*0.35, edge*0.35);
       return;
@@ -153,12 +176,14 @@ const FRAG = `
     gl_FragColor = vec4(col, 1.0);
   }`;
 
-let raf = 0;
+let activeRaf = 0;
 
-window.mountPanda3D = function mountPanda3D(canvas) {
-  cancelAnimationFrame(raf);
+window.mountPanda3D = function mountPanda3D(canvas, opts) {
+  opts = opts || {};
+  cancelAnimationFrame(activeRaf);
+  if (!canvas) return null;
   const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true });
-  if (!gl) { canvas.style.display = 'none'; return; }
+  if (!gl) { canvas.style.display = 'none'; return null; }
 
   function shader(type, src) {
     const s = gl.createShader(type);
@@ -167,10 +192,10 @@ window.mountPanda3D = function mountPanda3D(canvas) {
     return s;
   }
   const vs = shader(gl.VERTEX_SHADER, VERT), fs = shader(gl.FRAGMENT_SHADER, FRAG);
-  if (!vs || !fs) { canvas.style.display = 'none'; return; }
+  if (!vs || !fs) { canvas.style.display = 'none'; return null; }
   const prog = gl.createProgram();
   gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { canvas.style.display = 'none'; return; }
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { canvas.style.display = 'none'; return null; }
   gl.useProgram(prog);
 
   const buf = gl.createBuffer();
@@ -180,45 +205,46 @@ window.mountPanda3D = function mountPanda3D(canvas) {
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = {};
-  ['uRes', 'uTime', 'uYaw', 'uPitch', 'uBoop', 'uBlep'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+  ['uRes', 'uTime', 'uYaw', 'uPitch', 'uBoop', 'uBlep', 'uHappy', 'uSad', 'uSleep']
+    .forEach(n => U[n] = gl.getUniformLocation(prog, n));
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let yaw = 0.35, pitch = 0.05, yawVel = 0;
-  let boop = 0, boopVel = 0;
-  let blep = 0, blepTarget = 0;
-  let dragging = false, lastX = 0, lastY = 0, moved = 0, downT = 0;
+  const st = {
+    yaw: 0.35, pitch: 0.05, yawVel: 0,
+    lookYaw: 0.35, lookPitch: 0.05,
+    boop: 0, boopVel: 0,
+    blep: 0, blepTarget: 0,
+    happy: 0, sad: 0, sleep: 0, sleepTarget: 0,
+    dragging: false, lastX: 0, lastY: 0, moved: 0, downT: 0,
+  };
 
   canvas.style.touchAction = 'pan-y';
-  canvas.addEventListener('pointerdown', e => {
-    dragging = true; moved = 0; downT = performance.now();
-    lastX = e.clientX; lastY = e.clientY;
-    canvas.setPointerCapture(e.pointerId);
-  });
-  canvas.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX, dy = e.clientY - lastY;
-    moved += Math.abs(dx) + Math.abs(dy);
-    yaw += dx * 0.01; yawVel = dx * 0.01;
-    pitch = Math.max(-0.5, Math.min(0.5, pitch + dy * 0.006));
-    lastX = e.clientX; lastY = e.clientY;
-  });
-  canvas.addEventListener('pointerup', () => {
-    const quick = moved < 6 && performance.now() - downT < 350;
-    dragging = false;
-    if (quick) {
-      boopVel += 10;
-      if (navigator.vibrate) navigator.vibrate(30);
-      const pop = document.createElement('div');
-      pop.className = 'float-wah';
-      pop.textContent = 'wah!';
-      pop.style.left = (canvas.getBoundingClientRect().left + canvas.clientWidth / 2) + 'px';
-      pop.style.top = (canvas.getBoundingClientRect().top + 30) + 'px';
-      document.body.appendChild(pop);
-      setTimeout(() => pop.remove(), 900);
-    }
-  });
-  canvas.addEventListener('pointercancel', () => { dragging = false; });
-  canvas.addEventListener('dblclick', e => { e.preventDefault(); blepTarget = 1 - blepTarget; });
+  if (opts.drag !== false) {
+    canvas.addEventListener('pointerdown', e => {
+      st.dragging = true; st.moved = 0; st.downT = performance.now();
+      st.lastX = e.clientX; st.lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!st.dragging) return;
+      const dx = e.clientX - st.lastX, dy = e.clientY - st.lastY;
+      st.moved += Math.abs(dx) + Math.abs(dy);
+      st.yaw += dx * 0.01; st.yawVel = dx * 0.01;
+      st.lookYaw = st.yaw;
+      st.pitch = Math.max(-0.5, Math.min(0.5, st.pitch + dy * 0.006));
+      st.lookPitch = st.pitch;
+      st.lastX = e.clientX; st.lastY = e.clientY;
+    });
+    canvas.addEventListener('pointerup', () => {
+      const quick = st.moved < 6 && performance.now() - st.downT < 350;
+      st.dragging = false;
+      if (quick) api.boop(true);
+    });
+    canvas.addEventListener('pointercancel', () => { st.dragging = false; });
+  } else {
+    canvas.addEventListener('pointerdown', () => api.boop(true));
+  }
+  canvas.addEventListener('dblclick', e => { e.preventDefault(); st.blepTarget = 1 - st.blepTarget; });
 
   const dpr = Math.min(devicePixelRatio || 1, 1.5);
   function resize() {
@@ -229,26 +255,70 @@ window.mountPanda3D = function mountPanda3D(canvas) {
   const t0 = performance.now();
   let last = t0;
   function frame(now) {
-    if (!canvas.isConnected) return;        // home view was re-rendered away
-    if (document.hidden) { raf = requestAnimationFrame(frame); return; }
+    if (!canvas.isConnected) return;
+    if (document.hidden) { activeRaf = requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     resize();
-    if (!dragging) { yaw += yawVel; yawVel *= 0.93; }
-    boopVel += (-120 * boop - 9 * boopVel) * dt;
-    boop = Math.max(-0.3, Math.min(1.0, boop + boopVel * dt));
-    blep += (blepTarget - blep) * Math.min(1, dt * 6);
+    if (!st.dragging) {
+      st.yaw += (st.lookYaw - st.yaw) * Math.min(1, dt * 5) + st.yawVel;
+      st.yawVel *= 0.9;
+      st.pitch += (st.lookPitch - st.pitch) * Math.min(1, dt * 5);
+    }
+    st.boopVel += (-120 * st.boop - 9 * st.boopVel) * dt;
+    st.boop = Math.max(-0.3, Math.min(1.0, st.boop + st.boopVel * dt));
+    st.blep += (st.blepTarget - st.blep) * Math.min(1, dt * 6);
+    st.happy = Math.max(0, st.happy - dt * 0.7);
+    st.sad = Math.max(0, st.sad - dt * 0.5);
+    st.sleep += (st.sleepTarget - st.sleep) * Math.min(1, dt * 2.5);
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     gl.uniform1f(U.uTime, reduced ? 1.0 : (now - t0) / 1000);
-    gl.uniform1f(U.uYaw, yaw);
-    gl.uniform1f(U.uPitch, pitch);
-    gl.uniform1f(U.uBoop, boop);
-    gl.uniform1f(U.uBlep, blep);
+    gl.uniform1f(U.uYaw, st.yaw);
+    gl.uniform1f(U.uPitch, st.pitch);
+    gl.uniform1f(U.uBoop, st.boop);
+    gl.uniform1f(U.uBlep, st.blep);
+    gl.uniform1f(U.uHappy, Math.min(1, st.happy));
+    gl.uniform1f(U.uSad, Math.min(1, st.sad));
+    gl.uniform1f(U.uSleep, st.sleep);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    raf = requestAnimationFrame(frame);
+    activeRaf = requestAnimationFrame(frame);
   }
-  raf = requestAnimationFrame(frame);
+  activeRaf = requestAnimationFrame(frame);
+
+  const api = {
+    setLook(x, y) {
+      if (st.dragging) return;
+      st.lookYaw = Math.max(-0.8, Math.min(0.8, x * 0.7));
+      st.lookPitch = Math.max(-0.45, Math.min(0.45, -y * 0.4));
+    },
+    pulse(mood) {
+      if (mood === 'happy') { st.happy = 1.4; st.sleepTarget = 0; }
+      else if (mood === 'sad') { st.sad = 1.6; st.sleepTarget = 0; }
+    },
+    setSleep(on) { st.sleepTarget = on ? 1 : 0; },
+    boop(withWah) {
+      st.boopVel += 10;
+      st.sleepTarget = 0;
+      if (withWah) {
+        if (navigator.vibrate) navigator.vibrate(30);
+        const r = canvas.getBoundingClientRect();
+        const pop = document.createElement('div');
+        pop.className = 'float-wah';
+        pop.textContent = 'wah!';
+        pop.style.left = (r.left + r.width / 2) + 'px';
+        pop.style.top = (r.top + 6) + 'px';
+        document.body.appendChild(pop);
+        setTimeout(() => pop.remove(), 900);
+      }
+    },
+    celebrate() {
+      st.happy = 3.5;
+      st.boopVel += 8;
+      st.sleepTarget = 0;
+    },
+  };
+  return api;
 };
 
 })();

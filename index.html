@@ -129,6 +129,10 @@
   .playbar .title { font-weight: 800; }
   .playbar .timer { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
   .playbar .spacer { flex: 1; }
+  #buddy3d {
+    width: 58px; height: 58px; flex: none; cursor: pointer;
+    border-radius: 50%; background: radial-gradient(circle at 50% 62%, #f6e3cd 0%, transparent 72%);
+  }
   .pill-btn {
     border: 2px solid var(--cell-border); background: var(--card); border-radius: 999px;
     padding: 6px 12px; font-size: 13px; font-weight: 600; color: var(--ink-soft); cursor: pointer;
@@ -448,6 +452,7 @@ function renderPlay(p) {
       <span class="title">${p.title}</span>
       <span class="timer" id="timer">${fmtTime(cur.seconds)}</span>
       <span class="spacer"></span>
+      <canvas id="buddy3d" title="boop" aria-hidden="true"></canvas>
       <div class="menu">
         <button class="pill-btn" id="menuBtn">✓ check ▾</button>
         <div class="menu-pop" id="menuPop">
@@ -486,6 +491,9 @@ function renderPlay(p) {
   buildGrid();
   buildKeyboard();
   buildClueLists();
+  cur.buddy = window.mountPanda3D ? window.mountPanda3D($('#buddy3d'), { drag: false }) : null;
+  cur.lastInput = Date.now();
+  cur.dozing = false;
   selectSlot(meta.slots.across[0], 'across');
   startTimer();
 
@@ -576,6 +584,15 @@ function buildClueLists() {
 
 /* ---------------- selection & movement ---------------- */
 
+function noteInput() {
+  if (!cur) return;
+  cur.lastInput = Date.now();
+  if (cur.dozing) {
+    cur.dozing = false;
+    if (cur.buddy) cur.buddy.setSleep(false);
+  }
+}
+
 function slotAt(r, c, dir) {
   return cur.meta.slots[dir].find(s => s.cells.some(([rr, cc]) => rr === r && cc === c));
 }
@@ -589,6 +606,7 @@ function selectSlot(slot, dir, cell) {
 }
 
 function tapCell(r, c) {
+  noteInput();
   if (cur.sel && cur.sel[0] === r && cur.sel[1] === c) {
     toggleDir();
     return;
@@ -613,6 +631,7 @@ function allClues() {
 }
 
 function stepClue(delta) {
+  noteInput();
   const list = allClues();
   const i = list.findIndex(([s, d]) => s === cur.slot && d === cur.dir);
   const [s, d] = list[(i + delta + list.length) % list.length];
@@ -644,6 +663,17 @@ function paint() {
     const selEl = document.querySelector('.cell.sel');
     if (selEl) selEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
+  if (cur.buddy) {
+    const selEl = document.querySelector('.cell.sel');
+    const bd = document.getElementById('buddy3d');
+    if (selEl && bd) {
+      const a = selEl.getBoundingClientRect(), b = bd.getBoundingClientRect();
+      const dx = (a.left + a.width / 2) - (b.left + b.width / 2);
+      const dy = (a.top + a.height / 2) - (b.top + b.height / 2);
+      cur.buddy.setLook(Math.max(-1, Math.min(1, dx / 280)),
+                        Math.max(-1, Math.min(1, dy / 280)));
+    }
+  }
   document.querySelectorAll('#clueLists li').forEach(li => {
     li.classList.toggle('cur', li.dataset.key === cur.dir + slot.num);
     const [d, num] = [li.dataset.key.replace(/\d+$/, ''), +li.dataset.key.match(/\d+$/)[0]];
@@ -656,9 +686,13 @@ function paint() {
 
 function typeLetter(ch) {
   if (!cur.sel || cur.solved) return;
+  noteInput();
   const [r, c] = cur.sel;
   cur.letters[r][c] = ch;
   cur.wrong.delete(r + ',' + c);
+  if (cur.buddy && cur.slot.cells.every(([rr, cc]) => cur.letters[rr][cc])) {
+    cur.buddy.pulse('happy');
+  }
   const cells = cur.slot.cells;
   const i = cells.findIndex(([rr, cc]) => rr === r && cc === c);
   const nextEmpty = cells.slice(i + 1).find(([rr, cc]) => !cur.letters[rr][cc]);
@@ -671,6 +705,7 @@ function typeLetter(ch) {
 
 function backspace() {
   if (!cur.sel || cur.solved) return;
+  noteInput();
   const [r, c] = cur.sel;
   if (cur.letters[r][c]) {
     cur.letters[r][c] = '';
@@ -737,9 +772,18 @@ function openCells() {
 }
 
 function markWrong(cells) {
+  const before = cur.wrong.size;
+  let checked = 0;
   cells.forEach(([r, c]) => {
-    if (cur.letters[r][c] && cur.letters[r][c] !== cur.p.rows[r][c]) cur.wrong.add(r + ',' + c);
+    if (cur.letters[r][c]) {
+      checked++;
+      if (cur.letters[r][c] !== cur.p.rows[r][c]) cur.wrong.add(r + ',' + c);
+    }
   });
+  if (cur.buddy) {
+    if (cur.wrong.size > before) cur.buddy.pulse('sad');
+    else if (checked) cur.buddy.pulse('happy');
+  }
   paint();
 }
 
@@ -763,6 +807,20 @@ function startTimer() {
   clearInterval(timerInt);
   timerInt = setInterval(() => {
     if (document.hidden || cur.solved) return;
+    if (cur.buddy && !cur.dozing && Date.now() - cur.lastInput > 45000) {
+      cur.dozing = true;
+      cur.buddy.setSleep(true);
+      const bd = document.getElementById('buddy3d');
+      if (bd) {
+        const r = bd.getBoundingClientRect();
+        const z = document.createElement('div');
+        z.className = 'float-wah'; z.textContent = 'z z z';
+        z.style.left = (r.left + r.width / 2) + 'px';
+        z.style.top = (r.top - 2) + 'px';
+        document.body.appendChild(z);
+        setTimeout(() => z.remove(), 900);
+      }
+    }
     cur.seconds++;
     const t = $('#timer');
     if (t) t.textContent = fmtTime(cur.seconds);
@@ -782,6 +840,7 @@ function checkSolved() {
   $('#partyMsg').textContent = cur.revealed.size
     ? 'Solved (with a little help — the panda won\'t tell).'
     : 'Solved it clean! The red panda approves.';
+  if (cur.buddy) cur.buddy.celebrate();
   // Cascading 3D cell flip, then the party.
   const grid = $('#grid');
   document.querySelectorAll('#grid .cell').forEach(el => {
@@ -835,6 +894,7 @@ function confettiBurst() {
       if (p.y < cv.height + 30) alive = true;
       ctx.save();
       ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.scale(1, 0.25 + 0.75 * Math.abs(Math.cos(p.rot * 1.7)));
       ctx.fillStyle = p.col;
       if (p.leaf) { ctx.beginPath(); ctx.ellipse(0, 0, p.s * 1.6, p.s * 0.55, 0, 0, 7); ctx.fill(); }
       else { ctx.beginPath(); ctx.arc(0, 0, p.s * 0.6, 0, 7); ctx.fill(); }
