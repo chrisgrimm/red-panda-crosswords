@@ -73,25 +73,143 @@
     100% { opacity: 0; transform: translate(-50%, -44px) scale(1) rotate(4deg); }
   }
 
-  /* 3D grid moments */
-  #gridWrap { perspective: 900px; }
+  /* ---------------- forest diorama (play view) ---------------- */
+  #forest {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    z-index: 0; display: none;
+  }
+  body.in-forest #forest { display: block; }
+  body.in-forest header, body.in-forest main { position: relative; z-index: 1; }
+  body.in-forest header {
+    background: rgba(250, 243, 234, 0.82); backdrop-filter: blur(6px);
+    border-radius: 0 0 16px 16px;
+  }
+  body.in-forest .playbar {
+    background: rgba(250, 243, 234, 0.88); backdrop-filter: blur(6px);
+    border-radius: 12px; padding: 8px 12px; margin-bottom: 6px;
+  }
+  body.in-forest .bamboo .stalk { background: repeating-linear-gradient(90deg,
+    rgba(250,243,234,0.7) 0 26px, rgba(211,224,189,0.9) 26px 29px); }
+
+  /* stage: perspective + parallax sway */
+  #stage { perspective: 950px; }
+  #stage .tiltable { transform-style: preserve-3d; will-change: transform; }
+  body.flat3d #stage .tiltable { transform: none !important; }
+
+  /* the board: walnut base, raised paper tiles */
+  #boardWrap { position: relative; }
+  body.in-forest #grid {
+    background: linear-gradient(160deg, #7a5233 0%, #5d3c22 55%, #4a2f1a 100%);
+    border: 6px solid #3d2716;
+    border-radius: 14px;
+    box-shadow: 0 24px 40px rgba(20, 14, 8, 0.45), 0 4px 0 #2c1c0f;
+    gap: 4px;
+  }
   #grid { transform-style: preserve-3d; }
+  body.in-forest .cell {
+    border-radius: 5px;
+    background: linear-gradient(180deg, #fffdf7 0%, #f4ead8 100%);
+    box-shadow: 0 2.5px 0 #cbb593, 0 4px 6px rgba(30, 20, 10, 0.35);
+    transform: translateZ(6px);
+  }
+  body.in-forest .cell.inword { background: linear-gradient(180deg, #fff3da 0%, #fbe3b8 100%); }
+  body.in-forest .cell.sel {
+    background: linear-gradient(180deg, #ffe2ae 0%, #ffd28d 100%);
+    transform: translateZ(16px) scale(1.06);
+    box-shadow: 0 3px 0 #c99b57, 0 10px 14px rgba(30, 20, 10, 0.45);
+    z-index: 2;
+  }
+  /* block cells: mossy bamboo stumps with growth rings */
+  body.in-forest .cell.block {
+    background:
+      radial-gradient(circle at 50% 45%, #9dbf72 0%, #7ba24f 18%, #5f8540 30%,
+        #4f7034 46%, #48633a 62%, #3c5230 100%);
+    box-shadow: inset 0 0 0 2px rgba(30, 40, 20, 0.5), 0 2.5px 0 #2f4022, 0 4px 6px rgba(20, 25, 12, 0.4);
+    transform: translateZ(2px);
+  }
+  body.in-forest .cell.block::after {
+    background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.25), transparent 30%,
+      rgba(255,255,255,0.12) 40%, transparent 52%, rgba(255,255,255,0.08) 64%, transparent 75%);
+    inset: 8%;
+  }
+  .cell { transition: transform 0.12s ease; }
+  .cell.sel { transform: translateZ(8px) scale(1.05); box-shadow: 0 3px 8px rgba(43,34,32,0.22); z-index: 2; }
+
+  /* tile physics */
+  .cell.punch { animation: punch 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes punch {
+    0% { transform: translateZ(26px) scale(1.14); }
+    100% { transform: translateZ(6px) scale(1); }
+  }
+  .cell.ripple { animation: ripple 0.5s ease both; animation-delay: var(--rd, 0s); }
+  @keyframes ripple {
+    0% { transform: translateZ(6px); }
+    45% { transform: translateZ(24px) scale(1.08); background: var(--bamboo-soft); }
+    100% { transform: translateZ(6px); }
+  }
+  .pawstamp {
+    position: absolute; right: 3px; bottom: 2px; width: 34%; height: 34%;
+    opacity: 0; animation: pawin 0.5s ease 0.25s forwards; pointer-events: none;
+  }
+  @keyframes pawin { to { opacity: 0.5; } }
+
+  /* board entry + solve cascade */
   #grid.enter { animation: boardin 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
   @keyframes boardin {
     from { transform: rotateX(26deg) translateY(-10px); opacity: 0.3; }
     to { transform: rotateX(0deg) translateY(0); opacity: 1; }
   }
-  .cell { transition: transform 0.12s ease; }
-  .cell.sel { transform: translateZ(8px) scale(1.05); box-shadow: 0 3px 8px rgba(43,34,32,0.22); z-index: 2; }
   #grid.cascade .cell { animation: cellflip 0.55s ease both; animation-delay: var(--fd, 0s); }
   @keyframes cellflip {
     0% { transform: rotateY(0); }
     50% { transform: rotateY(180deg) scale(1.06); background: var(--bamboo-soft); }
     100% { transform: rotateY(360deg); }
   }
+
+  /* peeking panda */
+  #buddy3d.peek {
+    position: absolute; top: -54px; left: 12%; width: 96px; height: 96px;
+    z-index: 0; transition: left 0.9s cubic-bezier(0.4, 0, 0.2, 1), top 0.4s ease;
+    background: none;
+  }
+  #buddy3d.peek.duck { top: 8px; }
+  body.in-forest #gridWrap, body.in-forest #grid { position: relative; z-index: 1; }
+  body.in-forest #gridWrap { transform-style: preserve-3d; overflow: visible; }
+
+  /* wooden signpost clue bar */
+  body.in-forest .cluebar .clue {
+    background: linear-gradient(180deg, #8a5f39 0%, #6f4527 100%);
+    border: 2px solid #4a2f1a; color: #fdf3e0;
+    box-shadow: 0 3px 0 #3d2716, 0 6px 10px rgba(20, 14, 8, 0.4);
+    text-shadow: 0 1px 2px rgba(30, 18, 8, 0.6);
+  }
+  body.in-forest .cluebar .clue .cnum { color: #ffd9a8; }
+  body.in-forest .cluebar .arrow {
+    background: linear-gradient(180deg, #7ba24f, #5f8540); color: #f2f7e6;
+    box-shadow: 0 3px 0 #3c5230;
+  }
+
+  /* bamboo keyboard */
+  body.in-forest #kb button {
+    background: linear-gradient(180deg, #b7d086 0%, #8fb45e 45%, #7ba24f 100%);
+    box-shadow: 0 3px 0 #55743a, 0 5px 8px rgba(25, 32, 14, 0.35);
+    color: #2c3d1a; position: relative; overflow: hidden;
+  }
+  body.in-forest #kb button::after {
+    content: ''; position: absolute; left: 8%; right: 8%; top: 46%;
+    border-top: 2px solid rgba(60, 82, 48, 0.4);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+  }
+  body.in-forest #kb button:active { transform: translateY(2px); box-shadow: 0 1px 0 #55743a; }
+  body.in-forest #kb button.wide {
+    background: linear-gradient(180deg, #d9905e 0%, #c96a3f 60%, #b05a32 100%);
+    color: #fdf3e0; box-shadow: 0 3px 0 #7c3d1e;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    #grid.enter, #grid.cascade .cell { animation: none; }
+    #grid.enter, #grid.cascade .cell, .cell.punch, .cell.ripple { animation: none; }
     .cell.sel { transform: none; }
+    #stage .tiltable { transform: none !important; }
   }
 
   .hero-note {
@@ -283,6 +401,8 @@
 </head>
 <body>
 
+<canvas id="forest" aria-hidden="true"></canvas>
+
 <header>
   <svg class="mascot" viewBox="0 0 100 100" aria-hidden="true"><use href="#panda-face"/></svg>
   <div>
@@ -388,6 +508,9 @@ const dayIdx = Math.floor(Date.now() / 86400000) % PUZZLES.length;
 
 function renderHome() {
   clearInterval(timerInt);
+  clearInterval(hopInt);
+  document.body.classList.remove('in-forest');
+  cancelAnimationFrame(parallaxRaf);
   $('#homeBtn').hidden = true;
   document.title = "Sara's Red Panda Crosswords";
   const cards = PUZZLES.map((p, i) => {
@@ -428,6 +551,48 @@ function renderHome() {
 
 let cur = null;   // {p, meta, letters, dir, sel, seconds, solved, checked}
 let timerInt = null;
+let hopInt = null;
+
+const dioramaOn = () => store.get('diorama', true);
+let parallaxRaf = 0, ptx = 0, pty = 0, pcx = 0, pcy = 0;
+
+function applyDiorama() {
+  const on = dioramaOn() && location.hash.startsWith('#p/');
+  document.body.classList.toggle('in-forest', on);
+  if (on && !window.__forestMounted && window.mountForest) {
+    window.__forestMounted = !!window.mountForest($('#forest'));
+  }
+  cancelAnimationFrame(parallaxRaf);
+  if (!on) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  function loop(now) {
+    const el = document.getElementById('boardWrap');
+    if (!el || !document.body.classList.contains('in-forest')) return;
+    if (!reduced && cur && cur.p.size <= 13) {
+      if (coarse) { ptx = Math.sin(now / 2400) * 2.2; pty = Math.cos(now / 3100) * 1.4; }
+      pcx += (ptx - pcx) * 0.06; pcy += (pty - pcy) * 0.06;
+      el.style.transform = `rotateX(${13 + pcy}deg) rotateY(${pcx}deg)`;
+    } else {
+      el.style.transform = '';
+    }
+    parallaxRaf = requestAnimationFrame(loop);
+  }
+  parallaxRaf = requestAnimationFrame(loop);
+}
+document.addEventListener('pointermove', e => {
+  if (matchMedia('(pointer: coarse)').matches) return;
+  ptx = (e.clientX / innerWidth - 0.5) * 7;
+  pty = -(e.clientY / innerHeight - 0.5) * 4;
+});
+
+function hopBuddy() {
+  const bd = document.getElementById('buddy3d');
+  if (!bd || !bd.classList.contains('peek') || (cur && cur.dozing)) return;
+  bd.classList.add('duck');
+  setTimeout(() => { bd.style.left = (8 + Math.random() * 70) + '%'; }, 350);
+  setTimeout(() => bd.classList.remove('duck'), 1000);
+}
 
 function renderPlay(p) {
   $('#homeBtn').hidden = false;
@@ -452,7 +617,7 @@ function renderPlay(p) {
       <span class="title">${p.title}</span>
       <span class="timer" id="timer">${fmtTime(cur.seconds)}</span>
       <span class="spacer"></span>
-      <canvas id="buddy3d" title="boop" aria-hidden="true"></canvas>
+      <button class="pill-btn" id="flatBtn" title="toggle forest diorama">🎍</button>
       <div class="menu">
         <button class="pill-btn" id="menuBtn">✓ check ▾</button>
         <div class="menu-pop" id="menuPop">
@@ -474,7 +639,10 @@ function renderPlay(p) {
           <div class="sap" id="sap" style="width:0"></div>
           <svg class="walker" id="walker" viewBox="0 0 100 100" style="left:0"><use href="#panda-face"/></svg>
         </div>
-        <div id="gridWrap" class="${n > 13 ? 'pan' : ''}"><div id="grid" style="grid-template-columns:repeat(${n},${n > 13 ? '38px' : '1fr'})"></div></div>
+        <div id="stage"><div id="boardWrap" class="tiltable">
+          <canvas id="buddy3d" class="peek" title="boop" aria-hidden="true"></canvas>
+          <div id="gridWrap" class="${n > 13 ? 'pan' : ''}"><div id="grid" style="grid-template-columns:repeat(${n},${n > 13 ? '38px' : '1fr'})"></div></div>
+        </div></div>
         <div class="cluebar">
           <button class="arrow" id="prevClue" aria-label="Previous clue">‹</button>
           <div class="clue" id="clueBox"><span class="cnum"></span><span class="ctext"></span></div>
@@ -494,6 +662,15 @@ function renderPlay(p) {
   cur.buddy = window.mountPanda3D ? window.mountPanda3D($('#buddy3d'), { drag: false }) : null;
   cur.lastInput = Date.now();
   cur.dozing = false;
+  applyDiorama();
+  clearInterval(hopInt);
+  hopInt = setInterval(hopBuddy, 16000);
+  $('#flatBtn').style.opacity = dioramaOn() ? 1 : 0.45;
+  $('#flatBtn').addEventListener('click', () => {
+    store.set('diorama', !dioramaOn());
+    $('#flatBtn').style.opacity = dioramaOn() ? 1 : 0.45;
+    applyDiorama();
+  });
   selectSlot(meta.slots.across[0], 'across');
   startTimer();
 
@@ -690,8 +867,33 @@ function typeLetter(ch) {
   const [r, c] = cur.sel;
   cur.letters[r][c] = ch;
   cur.wrong.delete(r + ',' + c);
-  if (cur.buddy && cur.slot.cells.every(([rr, cc]) => cur.letters[rr][cc])) {
-    cur.buddy.pulse('happy');
+  const cellEl = document.querySelector(`[data-rc="${r},${c}"]`);
+  if (cellEl) {
+    cellEl.classList.remove('punch');
+    void cellEl.offsetWidth;
+    cellEl.classList.add('punch');
+    cellEl.addEventListener('animationend', () => cellEl.classList.remove('punch'), { once: true });
+  }
+  if (cur.slot.cells.every(([rr, cc]) => cur.letters[rr][cc])) {
+    if (cur.buddy) cur.buddy.pulse('happy');
+    cur.slot.cells.forEach(([rr, cc], i) => {
+      const el = document.querySelector(`[data-rc="${rr},${cc}"]`);
+      if (!el) return;
+      el.style.setProperty('--rd', (i * 0.045) + 's');
+      el.classList.add('ripple');
+      el.addEventListener('animationend', () => el.classList.remove('ripple'), { once: true });
+    });
+    const [lr, lc] = cur.slot.cells[cur.slot.cells.length - 1];
+    const lastEl = document.querySelector(`[data-rc="${lr},${lc}"]`);
+    if (lastEl && !lastEl.querySelector('.pawstamp')) {
+      lastEl.insertAdjacentHTML('beforeend',
+        '<svg class="pawstamp" viewBox="0 0 20 20" aria-hidden="true">' +
+        '<ellipse cx="10" cy="13.5" rx="4.6" ry="3.6" fill="#a34d28"/>' +
+        '<circle cx="4.6" cy="8.6" r="1.9" fill="#a34d28"/>' +
+        '<circle cx="8.6" cy="6.6" r="2" fill="#a34d28"/>' +
+        '<circle cx="12.8" cy="7" r="2" fill="#a34d28"/>' +
+        '<circle cx="16" cy="9.6" r="1.8" fill="#a34d28"/></svg>');
+    }
   }
   const cells = cur.slot.cells;
   const i = cells.findIndex(([rr, cc]) => rr === r && cc === c);
